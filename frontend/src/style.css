@@ -25,3 +25,15 @@
 .admin-shell .account .logout-button{color:#d2d8ea}
 @media(max-width:800px){.account{flex-direction:column}.account .logout-button{font-size:10px;padding:6px 0}}
 @media(max-width:560px){.account{flex-direction:row}.account .logout-button{font-size:10px;padding:6px 2px}}
+
+/* Member account and activity */
+.profile-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.profile-layout .form-card{min-width:0;height:100%}.profile-layout h2{margin:0;color:#30394d;font-size:16px;letter-spacing:-.04em}
+.profile-layout h2+p,.profile-card-heading p{margin:8px 0 0;color:#9299a8;font-size:12px;line-height:1.6}
+.profile-card-heading{display:flex;align-items:center;gap:14px}.profile-avatar{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#f0f1ff;color:#626bd8;font-size:17px;font-weight:700;flex-shrink:0}
+.profile-details{margin:25px 0 0;border-top:1px solid #eff0f4}.profile-details div{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #eff0f4;font-size:12px}.profile-details dt{color:#8b93a2}.profile-details dd{margin:0;color:#424c60;font-weight:700;overflow-wrap:anywhere;text-align:right}
+.profile-layout .form-card form{margin-top:8px}.profile-layout .form-card label small{display:block;margin-top:7px;color:#858e9d;font-size:11px;font-weight:400;line-height:1.5}
+.profile-actions{display:flex;justify-content:flex-end;margin-top:20px}.profile-message{font-size:12px;line-height:1.5;margin:14px 0 0}.profile-error{color:#b54e4e}.profile-success{color:#36825a}
+.profile-posts{margin-top:20px}.profile-post{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;padding:18px 28px;border:0;border-top:1px solid #f0f1f4;background:#fff;text-align:left;color:#31384a}.profile-post:last-child{border-radius:0 0 14px 14px}.profile-post:hover{background:#fafaff}.profile-post strong,.profile-post small{display:block}.profile-post strong{font-size:12px;overflow-wrap:anywhere}.profile-post small{margin-top:6px;font-size:10px;color:#9ca4b2}.profile-post>span:last-child{color:#a9afbd}.profile-empty{padding:34px 28px;border-top:1px solid #f0f1f4;color:#9aa2b0;font-size:12px}
+@media(max-width:800px){.profile-layout{grid-template-columns:1fr}}
+@media(max-width:560px){.profile-post{padding:17px 23px}.profile-empty{padding:28px 23px}}
