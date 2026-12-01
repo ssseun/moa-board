@@ -2,10 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { csrf, request } from './api.js'
 import { canManage, formatBytes, formatDate } from './helpers.js'
+import { registrationError } from './auth.js'
 
 const user = ref(null), loading = ref(true), busy = ref(false), error = ref(''), notice = ref('')
 const view = ref('board'), posts = ref([]), post = ref(null), users = ref([]), search = ref(''), draftSearch = ref('')
 const loginForm = ref({ username: '', password: '' })
+const registrationForm = ref({ username: '', displayName: '', password: '', confirmation: '' })
+const authMode = ref('login')
 const editor = ref({ title: '', content: '' }), files = ref([]), comment = ref('')
 const newUser = ref({ username: '', password: '', displayName: '', role: 'USER' })
 const isEditing = ref(false)
@@ -13,6 +16,7 @@ const isAdmin = computed(() => user.value?.role === 'ADMIN')
 const initials = computed(() => (user.value?.displayName || user.value?.username || '사').slice(0, 1))
 
 function clearMessages() { error.value = ''; notice.value = '' }
+function showAuth(mode) { authMode.value = mode; clearMessages() }
 async function run(action) {
   busy.value = true; clearMessages()
   try { await action() } catch (e) {
@@ -40,8 +44,25 @@ async function login() {
     else { view.value = 'board'; await loadPosts() }
   })
 }
+async function register() {
+  const validation = registrationError(registrationForm.value)
+  if (validation) { error.value = validation; notice.value = ''; return }
+  await run(async () => {
+    const { username, displayName, password } = registrationForm.value
+    await csrf()
+    await request('/auth/register', { method: 'POST', body: JSON.stringify({ username: username.trim(), displayName: displayName.trim(), password }) })
+    loginForm.value = { username: username.trim(), password: '' }
+    registrationForm.value = { username: '', displayName: '', password: '', confirmation: '' }
+    authMode.value = 'login'
+    notice.value = '회원가입이 완료되었습니다. 아이디와 비밀번호로 로그인해 주세요.'
+  })
+}
 async function logout() {
-  await run(async () => { await request('/auth/logout', { method: 'POST' }); user.value = null; posts.value = []; post.value = null; view.value = 'board'; await csrf() })
+  await run(async () => {
+    await request('/auth/logout', { method: 'POST' })
+    user.value = null; posts.value = []; post.value = null; users.value = []; view.value = 'board'
+    loginForm.value.password = ''; authMode.value = 'login'; notice.value = '로그아웃되었습니다.'
+  })
 }
 function startNew() { clearMessages(); isEditing.value = false; editor.value = { title: '', content: '' }; files.value = []; view.value = 'editor' }
 function startEdit() { clearMessages(); isEditing.value = true; editor.value = { title: post.value.title, content: post.value.content }; files.value = []; view.value = 'editor' }
@@ -100,11 +121,34 @@ onMounted(async () => {
     <div class="login-brand"><div class="brand-mark">m<span>.</span></div><span>MOA <small>WORKSPACE</small></span></div>
     <div class="login-layout">
       <section class="login-intro"><div class="eyebrow light">OUR SPACE, TOGETHER</div><h1>함께 일하는 이야기가<br>모이는 곳.</h1><p>필요한 소식을 나누고, 서로의 생각을 연결하는<br>우리 회사의 작은 공간입니다.</p><div class="intro-art"><div class="art-card card-one"><span>✳</span><strong>좋은 아이디어는<br>함께 나눌 때 자라요.</strong></div><div class="art-card card-two"><i></i><i></i><i></i><div>오늘도 반가워요 👋</div></div><div class="art-bubble">✦</div></div></section>
-      <section class="login-panel"><div class="login-card"><div class="eyebrow">WELCOME BACK</div><h2>다시 만나서 반가워요.</h2><p>계정으로 로그인하고 이야기를 나눠보세요.</p><form @submit.prevent="login"><label>아이디<input v-model="loginForm.username" autocomplete="username" placeholder="아이디를 입력해 주세요" required></label><label>비밀번호<input v-model="loginForm.password" type="password" autocomplete="current-password" placeholder="비밀번호를 입력해 주세요" required></label><div v-if="error" class="alert error" role="alert">{{ error }}</div><button class="primary login-button" :disabled="busy">{{ busy ? '로그인 중...' : '로그인' }} <span>→</span></button></form><div class="login-help">계정이 필요하신가요? <strong>관리자에게 문의해 주세요.</strong></div></div><div class="login-footer">© MOA WORKSPACE <span>함께 만드는 우리들의 공간</span></div></section>
+      <section class="login-panel">
+        <div class="login-card">
+          <div class="eyebrow">{{ authMode === 'login' ? 'WELCOME BACK' : 'JOIN MOA' }}</div>
+          <h2>{{ authMode === 'login' ? '다시 만나서 반가워요.' : '함께할 준비가 되셨나요?' }}</h2>
+          <p>{{ authMode === 'login' ? '계정으로 로그인하고 이야기를 나눠보세요.' : '일반 구성원 계정을 만들고 이야기에 참여해 보세요.' }}</p>
+          <div v-if="error" class="alert error" role="alert">{{ error }}</div>
+          <div v-if="notice" class="alert success" role="status">{{ notice }}</div>
+          <form v-if="authMode === 'login'" @submit.prevent="login">
+            <label>아이디<input v-model="loginForm.username" autocomplete="username" placeholder="아이디를 입력해 주세요" required></label>
+            <label>비밀번호<input v-model="loginForm.password" type="password" autocomplete="current-password" placeholder="비밀번호를 입력해 주세요" required></label>
+            <button class="primary login-button" :disabled="busy">{{ busy ? '로그인 중...' : '로그인' }} <span aria-hidden="true">→</span></button>
+          </form>
+          <form v-else @submit.prevent="register">
+            <label>이름<input v-model="registrationForm.displayName" maxlength="100" autocomplete="name" placeholder="이름을 입력해 주세요" required></label>
+            <label>아이디<input v-model="registrationForm.username" minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]{3,80}" title="영문, 숫자, 점, 밑줄, 하이픈으로 3~80자" autocomplete="username" placeholder="영문, 숫자, . _ - 사용" required></label>
+            <label>비밀번호<input v-model="registrationForm.password" type="password" minlength="10" autocomplete="new-password" aria-describedby="password-guide" placeholder="10자 이상 입력해 주세요" required><small id="password-guide">10자 이상, UTF-8 기준 최대 72바이트</small></label>
+            <label>비밀번호 확인<input v-model="registrationForm.confirmation" type="password" minlength="10" autocomplete="new-password" placeholder="비밀번호를 다시 입력해 주세요" required></label>
+            <button class="primary login-button" :disabled="busy">{{ busy ? '가입 중...' : '회원가입' }} <span aria-hidden="true">→</span></button>
+          </form>
+          <div class="login-help" v-if="authMode === 'login'">계정이 없으신가요? <button type="button" class="auth-switch" @click="showAuth('register')">회원가입</button></div>
+          <div class="login-help" v-else>이미 계정이 있으신가요? <button type="button" class="auth-switch" @click="showAuth('login')">로그인</button></div>
+        </div>
+        <div class="login-footer">© MOA WORKSPACE <span>함께 만드는 우리들의 공간</span></div>
+      </section>
     </div>
   </div>
   <div v-else class="app-shell" :class="{ 'admin-shell': isAdmin }">
-    <aside class="sidebar"><button class="brand" @click="isAdmin ? showAdmin() : showBoard()"><div class="brand-mark">m<span>.</span></div><div>MOA <small>{{ isAdmin ? 'ADMIN CONSOLE' : 'WORKSPACE' }}</small></div></button><div class="side-caption">{{ isAdmin ? '관리자 메뉴' : 'WORKSPACE' }}</div><nav aria-label="주 메뉴"><button v-if="isAdmin" :class="{ active: view === 'admin' }" @click="showAdmin"><span class="nav-icon">⚙</span> 운영 대시보드</button><button :class="{ active: view !== 'admin' }" @click="showBoard"><span class="nav-icon">▤</span> 전체 게시글 <span class="nav-arrow">↗</span></button></nav><div class="side-bottom"><div class="side-note"><span>✳</span><strong>{{ isAdmin ? '워크스페이스 운영' : '함께여서 더 좋은 일상' }}</strong><p v-if="isAdmin">구성원과 게시판을<br>안전하게 관리하세요.</p><p v-else>오늘의 이야기를<br>동료들과 나눠보세요.</p></div><div class="account"><div class="avatar">{{ initials }}</div><div class="account-name"><strong>{{ user.displayName }}</strong><small>{{ isAdmin ? '관리자' : '구성원' }}</small></div><button title="로그아웃" aria-label="로그아웃" @click="logout">↪</button></div></div></aside>
+    <aside class="sidebar"><button class="brand" @click="isAdmin ? showAdmin() : showBoard()"><div class="brand-mark">m<span>.</span></div><div>MOA <small>{{ isAdmin ? 'ADMIN CONSOLE' : 'WORKSPACE' }}</small></div></button><div class="side-caption">{{ isAdmin ? '관리자 메뉴' : 'WORKSPACE' }}</div><nav aria-label="주 메뉴"><button v-if="isAdmin" :class="{ active: view === 'admin' }" @click="showAdmin"><span class="nav-icon">⚙</span> 운영 대시보드</button><button :class="{ active: view !== 'admin' }" @click="showBoard"><span class="nav-icon">▤</span> 전체 게시글 <span class="nav-arrow">↗</span></button></nav><div class="side-bottom"><div class="side-note"><span>✳</span><strong>{{ isAdmin ? '워크스페이스 운영' : '함께여서 더 좋은 일상' }}</strong><p v-if="isAdmin">구성원과 게시판을<br>안전하게 관리하세요.</p><p v-else>오늘의 이야기를<br>동료들과 나눠보세요.</p></div><div class="account"><div class="avatar">{{ initials }}</div><div class="account-name"><strong>{{ user.displayName }}</strong><small>{{ isAdmin ? '관리자' : '구성원' }} · 로그인 중</small></div><button class="logout-button" :disabled="busy" @click="logout">로그아웃</button></div></div></aside>
     <div class="main-wrap"><header class="topbar"><div><span class="top-dot"></span> {{ isAdmin ? 'ADMIN CONSOLE' : 'OUR WORKSPACE' }} <span class="top-sep">/</span> {{ view === 'admin' ? '운영 대시보드' : '전체 게시글' }}</div><div class="top-right"><span class="status-dot"></span> {{ isAdmin ? '관리자 모드' : '구성원 모드' }} <span class="top-avatar">{{ initials }}</span></div></header>
       <main class="content"><div v-if="error" class="alert error" role="alert">{{ error }}</div><div v-if="notice" class="alert success" role="status">{{ notice }}</div>
         <template v-if="view === 'board'"><section class="page-heading"><div><div class="eyebrow">COMMUNITY BOARD <span>✳</span></div><h1>우리들의 이야기<span class="heading-dot">.</span></h1><p>작은 소식부터 좋은 아이디어까지, 자유롭게 나눠보세요.</p></div><button class="primary write-button" @click="startNew"><span>＋</span> 새 글 작성</button></section>

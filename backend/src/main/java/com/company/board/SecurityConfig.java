@@ -30,7 +30,7 @@ class SecurityConfig {
         CookieCsrfTokenRepository tokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
         tokens.setCookiePath("/");
         http.csrf(csrf -> csrf.csrfTokenRepository(tokens).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
-            .authorizeHttpRequests(auth -> auth.requestMatchers("/api/auth/login", "/api/auth/csrf").permitAll().anyRequest().authenticated())
+            .authorizeHttpRequests(auth -> auth.requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/csrf").permitAll().anyRequest().authenticated())
             .exceptionHandling(errors -> errors.authenticationEntryPoint((req,res,ex) -> jsonError(res, 401, "로그인이 필요합니다."))
                 .accessDeniedHandler((req,res,ex) -> jsonError(res, 403, "접근 권한이 없습니다.")))
             .formLogin(form -> form.disable()).httpBasic(basic -> basic.disable()).logout(logout -> logout.disable());
